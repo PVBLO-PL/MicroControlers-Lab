@@ -35,6 +35,7 @@
 #include "string.h"
 #include "math.h"
 #include "stdbool.h"
+#include "sine_wave.h"
 /* USER CODE END Includes */
 
 /* Private typedef -----------------------------------------------------------*/
@@ -57,7 +58,8 @@
 /* USER CODE BEGIN PV */
 volatile uint32_t adcValue = 0;
 volatile uint32_t adcVoltage = 0; // Variable to store the converted voltage in mV
-volatile uint32_t time = 0;
+//volatile uint32_t time = 0;
+//volatile uint32_t sampleIndex = 0; // Index for the sine wave sample
 volatile uint32_t amplitude = 1000; // Amplitude for the sine wave in mV
 uint8_t plotMsg[32]; // Variable to store the DAC value
 uint8_t rxByte; // Variable to store the received byte
@@ -90,16 +92,16 @@ void DAC_GenerateSine(uint32_t time, uint32_t Amplitude) {
   HAL_DAC_SetValue(&hdac, DAC_CHANNEL_1, DAC_ALIGN_12B_R, dacValue);
 }
 
-void HAL_TIM_PeriodElapsedCallback(TIM_HandleTypeDef *htim) {
+/*void HAL_TIM_PeriodElapsedCallback(TIM_HandleTypeDef *htim) {
   if (htim->Instance == TIM6) {
     // Timer 6 interrupt callback
-    time += 5; // Increment time by 5 ms
-    if (time >= 1000) {
-      time = 0; // Reset time after 1 second
+    HAL_DAC_SetValue(&hdac, DAC_CHANNEL_1, DAC_ALIGN_12B_R, sine_wave[sampleIndex]); // Set the DAC value from the sine wave array
+    sampleIndex++; // Move to the next sample
+    if (sampleIndex >= SINE_WAVE_SAMPLES) {
+      sampleIndex = 0; // Reset the index if it exceeds the number of samples
     }
-    DAC_GenerateSine(time, amplitude); // Generate a sine wave with the specified amplitude
   }
-}
+}*/
 
 void HandleCommand(uint8_t *command) {
   char *ptr = (char*)command;
@@ -217,8 +219,10 @@ int main(void)
   MX_TIM6_Init();
   /* USER CODE BEGIN 2 */
   //DAC_SetVoltage(1650); // Set DAC output to 1.65V (midpoint of 0-3.3V range)
-  HAL_TIM_Base_Start_IT(&htim6); // Start the timer for DAC triggering
-  HAL_DAC_Start(&hdac, DAC_CHANNEL_1); // Start the DAC
+  //HAL_TIM_Base_Start_IT(&htim6); // Start the timer for DAC triggering
+  //HAL_DAC_Start(&hdac, DAC_CHANNEL_1); // Start the DAC
+  HAL_TIM_Base_Start(&htim6); // Start the timer for DAC triggering
+  HAL_DAC_Start_DMA(&hdac, DAC_CHANNEL_1, (uint32_t*)sine_wave, SINE_WAVE_SAMPLES, DAC_ALIGN_12B_R); // Start the DAC with DMA for sine wave generation
   HAL_UART_Receive_IT(&huart3, &rxByte, 1); // Start receiving the first byte via UART
   /* USER CODE END 2 */
 
