@@ -58,7 +58,7 @@
 /* USER CODE BEGIN PV */
 volatile uint32_t adcValue = 0;
 volatile uint32_t adcVoltage = 0; // Variable to store the converted voltage in mV
-//volatile uint32_t time = 0;
+volatile uint32_t time = 0;
 //volatile uint32_t sampleIndex = 0; // Index for the sine wave sample
 volatile uint32_t amplitude = 1000; // Amplitude for the sine wave in mV
 uint8_t plotMsg[32]; // Variable to store the DAC value
@@ -92,16 +92,21 @@ void DAC_GenerateSine(uint32_t time, uint32_t Amplitude) {
   HAL_DAC_SetValue(&hdac, DAC_CHANNEL_1, DAC_ALIGN_12B_R, dacValue);
 }
 
-/*void HAL_TIM_PeriodElapsedCallback(TIM_HandleTypeDef *htim) {
+void HAL_TIM_PeriodElapsedCallback(TIM_HandleTypeDef *htim) {
   if (htim->Instance == TIM6) {
     // Timer 6 interrupt callback
-    HAL_DAC_SetValue(&hdac, DAC_CHANNEL_1, DAC_ALIGN_12B_R, sine_wave[sampleIndex]); // Set the DAC value from the sine wave array
+    /*HAL_DAC_SetValue(&hdac, DAC_CHANNEL_1, DAC_ALIGN_12B_R, sine_wave[sampleIndex]); // Set the DAC value from the sine wave array
     sampleIndex++; // Move to the next sample
     if (sampleIndex >= SINE_WAVE_SAMPLES) {
       sampleIndex = 0; // Reset the index if it exceeds the number of samples
-    }
+    }*/
+    /*DAC_GenerateSine(time, amplitude);
+    time++;
+    if (time >= 1000) {
+      time = 0; // Reset time after one full cycle
+    }*/
   }
-}*/
+}
 
 void HandleCommand(uint8_t *command) {
   char *ptr = (char*)command;
