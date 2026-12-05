@@ -41,7 +41,9 @@
 
 /* Private define ------------------------------------------------------------*/
 /* USER CODE BEGIN PD */
-
+#define IIR_NUM_STAGES 1
+#define FIR_NUM_TAPS 25
+#define BLOCK_SIZE 1
 /* USER CODE END PD */
 
 /* Private macro -------------------------------------------------------------*/
@@ -75,10 +77,39 @@ arm_matrix_instance_f32 Cx, Du, y;
 
 /* Zmienne globalne do podglądu w debuggerze / na wykresie */
 volatile float32_t LTI_input  = 1.0f;
-volatile float32_t LTI_output = 0.0f;
+volatile uint32_t LTI_output = 0.0f;
 uint32_t step_counter = 0;
-uint8_t adc_buffer[100];
+uint8_t uart_buffer[100];
 volatile uint32_t adc_val = 0;
+volatile uint8_t sampleReady = 0; // Flaga gotowości próbki do wysłania przez UART
+
+//----------------------------
+volatile uint8_t zad = 2;
+//----------------------------
+
+/* Współczynniki filtru Butterwortha */
+float32_t iir_coeffs[5 * IIR_NUM_STAGES] = {
+    0.02008337f, 0.04016673f, 0.02008337f, 1.56101808f, -0.64135154f
+};
+float32_t fir_coeffs[FIR_NUM_TAPS] = {
+    -0.00135774f, -0.00093126f, 0.00000000f, 0.00255460f, 0.00789185f,
+    0.01685666f, 0.02965768f, 0.04567107f, 0.06343449f, 0.08084925f,
+    0.09555468f, 0.10539249f, 0.10885246f, 0.10539249f, 0.09555468f,
+    0.08084925f, 0.06343449f, 0.04567107f, 0.02965768f, 0.01685666f,
+    0.00789185f, 0.00255460f, 0.00000000f, -0.00093126f, -0.00135774f
+};
+/* Bufor stanu filtru (4 zmienne float32_t na każdą sekcję biquad) */
+float32_t iir_state[4 * IIR_NUM_STAGES] = {0.0f};
+float32_t fir_state[FIR_NUM_TAPS + BLOCK_SIZE - 1] = {0.0f};
+
+arm_fir_instance_f32 fir_instance;
+/* Instancja filtru IIR CMSIS-DSP */
+arm_biquad_casd_df1_inst_f32 iir_instance;
+/* Zmienne sygnałów i komunikacji z Teleplot */
+volatile float32_t ADC_light  = 0.0f;
+volatile float32_t IIR_output = 0.0f;
+volatile float32_t FIR_output = 0.0f;
+volatile uint8_t sample_ready = 0;
 /* USER CODE END PV */
 
 /* Private function prototypes -----------------------------------------------*/
@@ -147,7 +178,13 @@ int main(void)
   arm_mat_init_f32(&Du,     1, 1, Du_data);
   arm_mat_init_f32(&y,      1, 1, y_data);
 
-  HAL_DAC_Start(&hdac, DAC_CHANNEL_1);
+  if (zad == 1)
+  {
+    HAL_DAC_Start(&hdac, DAC_CHANNEL_1);
+  }
+
+  arm_biquad_cascade_df1_init_f32(&iir_instance, IIR_NUM_STAGES, iir_coeffs, iir_state);
+  arm_fir_init_f32(&fir_instance, FIR_NUM_TAPS, fir_coeffs, fir_state, BLOCK_SIZE);
   HAL_TIM_Base_Start_IT(&htim6);
   /* USER CODE END 2 */
 
@@ -155,13 +192,36 @@ int main(void)
   /* USER CODE BEGIN WHILE */
   while (1)
   {
-    
+    if (zad == 1)
+    {
+      if (sampleReady)
+      {
+        sampleReady = 0; // Reset flag
+        int len = snprintf((char*)uart_buffer, sizeof(uart_buffer), ">LTI_output: %lu\r\n", LTI_output);
+        HAL_UART_Transmit(&huart3, uart_buffer, len, 10);
+      }
+    }
+
+    else if (zad == 2)
+    {
+      if (sample_ready)
+      {
+        sample_ready = 0; // Reset flag
+        int32_t adc_mv = (int32_t)((ADC_light * 3300.0f) / 4095.0f);
+        int32_t iir_mv = (int32_t)((IIR_output * 3300.0f) / 4095.0f);
+        int32_t fir_mv = (int32_t)((FIR_output * 3300.0f) / 4095.0f);
+
+        int len = snprintf((char*)uart_buffer, sizeof(uart_buffer), ">ADC_light:%ld\n>IIR_output:%ld\n>FIR_output:%ld\n",
+                          adc_mv, iir_mv, fir_mv);
+        HAL_UART_Transmit(&huart3, uart_buffer, len, 10);
+      }
+    }
+  }
     /* USER CODE END WHILE */
 
     /* USER CODE BEGIN 3 */
-  }
-  /* USER CODE END 3 */
 }
+  /* USER CODE END 3 */
 
 /**
   * @brief System Clock Configuration
@@ -217,6 +277,8 @@ void HAL_TIM_PeriodElapsedCallback(TIM_HandleTypeDef *htim)
 {
     if (htim->Instance == TIM6)
     {
+      if (zad == 1)
+      {
         /* 1. Zmiana sygnału wejściowego co 2 s (400 próbek * 5 ms = 2000 ms) */
         if (step_counter >= 400)
         {
@@ -245,14 +307,34 @@ void HAL_TIM_PeriodElapsedCallback(TIM_HandleTypeDef *htim)
         if (dac_voltage < 0.0) dac_voltage = 0.0; // Ograniczenie do minimalnego napięcia DAC
         uint32_t dac_val = (uint32_t)((dac_voltage / 3.3f) * 4095); // Skalowanie do wartości DAC (12-bit)
         HAL_DAC_SetValue(&hdac, DAC_CHANNEL_1, DAC_ALIGN_12B_R, dac_val);
+    
 
         HAL_ADC_Start(&hadc1);
-        if(HAL_ADC_PollForConversion(&hadc1, 2) == HAL_OK)
+        HAL_ADC_PollForConversion(&hadc1, HAL_MAX_DELAY);
+        LTI_output = HAL_ADC_GetValue(&hadc1);
+        sampleReady = 1; // Flaga gotowości próbki do wysłania przez UART
+      }
+
+      else if (zad == 2)
+      {
+        HAL_ADC_Start(&hadc1);
+        if (HAL_ADC_PollForConversion(&hadc1, 2) == HAL_OK)
         {
-            adc_val = HAL_ADC_GetValue(&hadc1);
-            int len = snprintf((char*)adc_buffer, sizeof(adc_buffer), ">LTI_output: %lu\r\n", adc_val);
-            HAL_UART_Transmit(&huart3, adc_buffer, len, 10);
+            uint32_t adc_raw = HAL_ADC_GetValue(&hadc1);
+            ADC_light = (float32_t)adc_raw;
+
+            /* Filtracja pojedynczej próbki (blockSize = 1) */
+            float32_t in_sample  = ADC_light;
+            float32_t iir_out = 0.0f;
+            float32_t fir_out = 0.0f;
+            arm_biquad_cascade_df1_f32(&iir_instance, &in_sample, &iir_out, 1);
+            arm_fir_f32(&fir_instance, &in_sample, &fir_out, 1);
+
+            IIR_output   = iir_out;
+            FIR_output   = fir_out;
+            sample_ready = 1;
         }
+      }
     }
 }
 /* USER CODE END 4 */
