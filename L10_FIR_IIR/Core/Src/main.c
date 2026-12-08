@@ -77,14 +77,15 @@ arm_matrix_instance_f32 Cx, Du, y;
 
 /* Zmienne globalne do podglądu w debuggerze / na wykresie */
 volatile float32_t LTI_input  = 1.0f;
-volatile uint32_t LTI_output = 0.0f;
+volatile float32_t LTI_output = 0.0f;
+volatile uint32_t LTI_output_ADC = 0;
 uint32_t step_counter = 0;
 uint8_t uart_buffer[100];
 volatile uint32_t adc_val = 0;
 volatile uint8_t sampleReady = 0; // Flaga gotowości próbki do wysłania przez UART
 
 //----------------------------
-volatile uint8_t zad = 2;
+volatile uint8_t zad = 2; // 1 - LTI, 2 - Filtry
 //----------------------------
 
 /* Współczynniki filtru Butterwortha */
@@ -197,7 +198,7 @@ int main(void)
       if (sampleReady)
       {
         sampleReady = 0; // Reset flag
-        int len = snprintf((char*)uart_buffer, sizeof(uart_buffer), ">LTI_output: %lu\r\n", LTI_output);
+        int len = snprintf((char*)uart_buffer, sizeof(uart_buffer), ">LTI_output_ADC: %lu\r\n", LTI_output_ADC);
         HAL_UART_Transmit(&huart3, uart_buffer, len, 10);
       }
     }
@@ -311,7 +312,7 @@ void HAL_TIM_PeriodElapsedCallback(TIM_HandleTypeDef *htim)
 
         HAL_ADC_Start(&hadc1);
         HAL_ADC_PollForConversion(&hadc1, HAL_MAX_DELAY);
-        LTI_output = HAL_ADC_GetValue(&hadc1);
+        LTI_output_ADC = HAL_ADC_GetValue(&hadc1);
         sampleReady = 1; // Flaga gotowości próbki do wysłania przez UART
       }
 
