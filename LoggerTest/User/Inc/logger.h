@@ -17,6 +17,7 @@ typedef struct Logger {
 
 Logger* Logger_Init(UART_HandleTypeDef* huart);
 
+/*
 void logData(Logger* self, const uint32_t dataToLog);
 void logDataCircular(Logger* self, const uint32_t dataToLog);
 
@@ -26,3 +27,4 @@ bool streamJson(Logger *self);
 void reset(Logger* self);
 
 uint32_t getDataSize(Logger* self);
+*/

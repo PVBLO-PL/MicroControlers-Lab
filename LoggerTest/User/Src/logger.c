@@ -2,6 +2,16 @@
 
 #define LOG_BUFFER_SIZE (sizeof(self->data) / sizeof(self->data[0]))
 
+static void logData(Logger* self, const uint32_t dataToLog);
+static void logDataCircular(Logger* self, const uint32_t dataToLog);
+
+static bool UartSendString(UART_HandleTypeDef *huart, const char *str);
+static bool streamJson(Logger *self);
+
+static void reset(Logger* self);
+
+static uint32_t getDataSize(Logger* self);
+
 Logger* Logger_Init(UART_HandleTypeDef* huart) {
     Logger* logger = (Logger*)malloc(sizeof(Logger));
     if (logger == NULL) {
@@ -17,24 +27,24 @@ Logger* Logger_Init(UART_HandleTypeDef* huart) {
     return logger;
 }
 
-void logData(Logger* self, const uint32_t dataToLog) {
+static void logData(Logger* self, const uint32_t dataToLog) {
     if (self->head < LOG_BUFFER_SIZE) {
         self->data[self->head] = dataToLog;
         self->head++;
     }
 }
 
-void logDataCircular(Logger* self, const uint32_t dataToLog) {
+static void logDataCircular(Logger* self, const uint32_t dataToLog) {
     self->data[self->head] = dataToLog;
     self->head = (self->head + 1) % LOG_BUFFER_SIZE;
 }
 
-bool UartSendString(UART_HandleTypeDef *huart, const char *str) {
+static bool UartSendString(UART_HandleTypeDef *huart, const char *str) {
     size_t len = strlen(str);
     return HAL_UART_Transmit(huart, (uint8_t *)str, (uint16_t)len, HAL_MAX_DELAY) == HAL_OK;
 }
 
-bool streamJson(Logger *self) {
+static bool streamJson(Logger *self) {
     if (self == NULL || self->huart == NULL) {
         return false;
     }
@@ -65,11 +75,11 @@ bool streamJson(Logger *self) {
     return UartSendString(self->huart, "]\r\n");
 }
 
-void reset(Logger* self) {
+static void reset(Logger* self) {
     memset(self->data, 0, sizeof(self->data));
     self->head = 0;
 }
 
-uint32_t getDataSize(Logger* self) {
+static uint32_t getDataSize(Logger* self) {
     return LOG_BUFFER_SIZE;
 }
