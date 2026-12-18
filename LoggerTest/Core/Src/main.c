@@ -21,6 +21,9 @@
 #include "adc.h"
 #include "eth.h"
 #include "i2c.h"
+#include "stm32f7xx_hal_def.h"
+#include "stm32f7xx_hal_i2c.h"
+#include "stm32f7xx_hal_uart.h"
 #include "tim.h"
 #include "usart.h"
 #include "usb_otg.h"
@@ -31,6 +34,8 @@
 #include "stdio.h"
 #include "string.h"
 #include "logger.h"
+#include <stdint.h>
+#include "lcd_i2c.h"
 /* USER CODE END Includes */
 
 /* Private typedef -----------------------------------------------------------*/
@@ -41,6 +46,7 @@
 /* Private define ------------------------------------------------------------*/
 /* USER CODE BEGIN PD */
 #define MSG_BUFFER_SIZE 100
+#define LCD_ADDR (0x27 << 1)
 /* USER CODE END PD */
 
 /* Private macro -------------------------------------------------------------*/
@@ -110,6 +116,9 @@ int main(void)
   /* USER CODE BEGIN 2 */
   HAL_TIM_Base_Start_IT(&htim6); // Start timer with interrupt
   Logger* logger = Logger_Init(&huart3); // Initialize the logger
+  if(HAL_I2C_IsDeviceReady(&hi2c1, LCD_ADDR, 3, HAL_MAX_DELAY) == HAL_OK) {
+    lcd_init();
+  }
   /* USER CODE END 2 */
 
   /* Infinite loop */
@@ -127,6 +136,7 @@ int main(void)
         logger->streamFunction(logger); // Stream the log data
       }
     }
+    Polibuda(t);
     /* USER CODE END WHILE */
 
     /* USER CODE BEGIN 3 */
@@ -187,10 +197,12 @@ void SystemClock_Config(void)
 void HAL_TIM_PeriodElapsedCallback(TIM_HandleTypeDef *htim)
 {
   if (htim->Instance == TIM6) {
+    /*
     HAL_ADC_Start(&hadc1);
     HAL_ADC_PollForConversion(&hadc1, HAL_MAX_DELAY);
     adcValue = HAL_ADC_GetValue(&hadc1);
     sampleReady = 1;
+    */
   }
 }
 /* USER CODE END 4 */
