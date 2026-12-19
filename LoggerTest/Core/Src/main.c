@@ -61,6 +61,8 @@ uint8_t msg[MSG_BUFFER_SIZE];
 uint32_t adcValue;
 volatile uint8_t sampleReady = 0;
 volatile uint8_t fileSaved = 0;
+Logger logger;
+LcdDisplay display;
 /* USER CODE END PV */
 
 /* Private function prototypes -----------------------------------------------*/
@@ -115,9 +117,12 @@ int main(void)
   MX_USB_OTG_FS_PCD_Init();
   /* USER CODE BEGIN 2 */
   HAL_TIM_Base_Start_IT(&htim6); // Start timer with interrupt
-  Logger* logger = Logger_Init(&huart3); // Initialize the logger
-  if(HAL_I2C_IsDeviceReady(&hi2c1, LCD_ADDR, 3, HAL_MAX_DELAY) == HAL_OK) {
-    lcd_init();
+  Logger_Init(&logger, &huart3); // Initialize logger
+  LcdDisplay_Init(&display, &hi2c1);
+  if(HAL_I2C_IsDeviceReady(display.hi2c, LCD_ADDR, 3, HAL_MAX_DELAY) == HAL_OK) {
+    display.init(&display);
+    display.set_cursor(&display, 0, 0);
+    display.send_string(&display, "Hello World!");
   }
   /* USER CODE END 2 */
 
@@ -130,13 +135,12 @@ int main(void)
       uint32_t adcVoltage = (adcValue * 3300) / 4095; // Convert ADC value to millivolts
       /*int len = sprintf((char*)msg, ">Voltage: %lu mV\r\n", adcVoltage);
       HAL_UART_Transmit(&huart3, msg, len, HAL_MAX_DELAY);*/
-      logger->logFunction(logger, adcVoltage); // Log the voltage using the logger
-      if (logger->head >= logger->getDataSize(logger) && !fileSaved) {
+      logger.log(&logger, adcVoltage); // Log the voltage using the logger
+      if (logger.head >= logger.getDataSize(&logger) && !fileSaved) {
         fileSaved = 1;
-        logger->streamFunction(logger); // Stream the log data
+        logger.stream(&logger); // Stream the log data
       }
     }
-    Polibuda(t);
     /* USER CODE END WHILE */
 
     /* USER CODE BEGIN 3 */
@@ -197,12 +201,10 @@ void SystemClock_Config(void)
 void HAL_TIM_PeriodElapsedCallback(TIM_HandleTypeDef *htim)
 {
   if (htim->Instance == TIM6) {
-    /*
     HAL_ADC_Start(&hadc1);
     HAL_ADC_PollForConversion(&hadc1, HAL_MAX_DELAY);
     adcValue = HAL_ADC_GetValue(&hadc1);
     sampleReady = 1;
-    */
   }
 }
 /* USER CODE END 4 */

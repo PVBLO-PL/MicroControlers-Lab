@@ -8,14 +8,14 @@
 typedef struct Logger {
     uint32_t data[1000];
     uint32_t head;
-    void (*logFunction)(struct Logger*, const uint32_t);
-    bool (*streamFunction)(struct Logger*);
-    void (*resetFunction)(struct Logger*);
+    void (*log)(struct Logger*, const uint32_t);
+    bool (*stream)(struct Logger*);
+    void (*reset)(struct Logger*);
     uint32_t (*getDataSize)(struct Logger*);
     UART_HandleTypeDef* huart; // Pointer to UART handle for transmission
 } Logger;
 
-Logger* Logger_Init(UART_HandleTypeDef* huart);
+void Logger_Init(Logger* logger, UART_HandleTypeDef* huart);
 
 /*
 void logData(Logger* self, const uint32_t dataToLog);

@@ -12,19 +12,17 @@ static void reset(Logger* self);
 
 static uint32_t getDataSize(Logger* self);
 
-Logger* Logger_Init(UART_HandleTypeDef* huart) {
-    Logger* logger = (Logger*)malloc(sizeof(Logger));
-    if (logger == NULL) {
-        return NULL; // Memory allocation failed
+void Logger_Init(Logger* logger, UART_HandleTypeDef* huart) {
+    if (logger == NULL || logger == NULL) {
+        return;
     }
     memset(logger->data, 0, sizeof(logger->data));
     logger->head = 0;
-    logger->logFunction = logData;
-    logger->streamFunction = streamJson;
-    logger->resetFunction = reset;
+    logger->log = logData;
+    logger->stream = streamJson;
+    logger->reset = reset;
     logger->getDataSize = getDataSize;
     logger->huart = huart; // Initialize UART handle
-    return logger;
 }
 
 static void logData(Logger* self, const uint32_t dataToLog) {
