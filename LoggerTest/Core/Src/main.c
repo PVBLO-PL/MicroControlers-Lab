@@ -118,12 +118,7 @@ int main(void)
   /* USER CODE BEGIN 2 */
   HAL_TIM_Base_Start_IT(&htim6); // Start timer with interrupt
   Logger_Init(&logger, &huart3); // Initialize logger
-  LcdDisplay_Init(&display, &hi2c1);
-  if(HAL_I2C_IsDeviceReady(display.hi2c, LCD_ADDR, 3, HAL_MAX_DELAY) == HAL_OK) {
-    display.init(&display);
-    display.set_cursor(&display, 0, 0);
-    display.send_string(&display, "Hello World!");
-  }
+  LcdDisplay_Init(&display, &hi2c1, (0x27 << 1)); // Initialize display
   /* USER CODE END 2 */
 
   /* Infinite loop */
@@ -135,10 +130,10 @@ int main(void)
       uint32_t adcVoltage = (adcValue * 3300) / 4095; // Convert ADC value to millivolts
       /*int len = sprintf((char*)msg, ">Voltage: %lu mV\r\n", adcVoltage);
       HAL_UART_Transmit(&huart3, msg, len, HAL_MAX_DELAY);*/
-      logger.log(&logger, adcVoltage); // Log the voltage using the logger
-      if (logger.head >= logger.getDataSize(&logger) && !fileSaved) {
+      logger_log_data(&logger, adcVoltage); // Log the voltage using the logger
+      if (logger.head >= LOGGER_SIZE && !fileSaved) {
         fileSaved = 1;
-        logger.stream(&logger); // Stream the log data
+        logger_stream_json(&logger); // Stream the log data
       }
     }
     /* USER CODE END WHILE */

@@ -41,7 +41,7 @@ def save_uart_json():
                             json.dump(data, f, indent=2, ensure_ascii=False)
                         print(f"Saved to: {filename}")
         except KeyboardInterrupt:
-            print("\nZatrzymano nasłuchiwanie.")
+            print("\nListening stopped.")
 
 if __name__ == "__main__":
     save_uart_json()

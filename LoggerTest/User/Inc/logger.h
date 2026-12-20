@@ -4,27 +4,23 @@
 #include "stdlib.h"
 #include "stdbool.h"
 #include "main.h"
+#include <stdint.h>
+
+#define LOGGER_SIZE 1000 // Changeable
 
 typedef struct Logger {
-    uint32_t data[1000];
     uint32_t head;
-    void (*log)(struct Logger*, const uint32_t);
-    bool (*stream)(struct Logger*);
-    void (*reset)(struct Logger*);
-    uint32_t (*getDataSize)(struct Logger*);
     UART_HandleTypeDef* huart; // Pointer to UART handle for transmission
+    uint32_t data[LOGGER_SIZE];
 } Logger;
 
 void Logger_Init(Logger* logger, UART_HandleTypeDef* huart);
 
-/*
-void logData(Logger* self, const uint32_t dataToLog);
-void logDataCircular(Logger* self, const uint32_t dataToLog);
+void logger_log_data(Logger* logger, const uint32_t dataToLog);
+// void logDataCircular(Logger* self, const uint32_t dataToLog);
 
-bool UartSendString(UART_HandleTypeDef *huart, const char *str);
-bool streamJson(Logger *self);
 
-void reset(Logger* self);
+// bool uart_send_string(UART_HandleTypeDef *huart, const char *str);
+bool logger_stream_json(Logger *self);
 
-uint32_t getDataSize(Logger* self);
-*/
+void logger_reset(Logger* self);
