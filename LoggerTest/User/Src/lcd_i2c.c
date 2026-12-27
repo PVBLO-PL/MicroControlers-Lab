@@ -1,7 +1,4 @@
 #include "lcd_i2c.h"
-#include "stm32f7xx_hal_def.h"
-#include "stm32f7xx_hal_i2c.h"
-#include <stdint.h>
 
 static void lcd_send_nibble(LcdDisplay* disp, uint8_t nibble)
 {
@@ -91,6 +88,15 @@ void lcd_send_string(LcdDisplay* disp, const char *str)
     while (*str) {
         lcd_send_data(disp, (uint8_t)(*str++));
     }
+}
+
+void lcd_clear_cell(LcdDisplay *disp, uint8_t row, uint8_t col)
+{
+    if (disp == NULL || row >= 4 || col >= 20) {
+        return;
+    }
+    lcd_set_cursor(disp, row, col);
+    lcd_send_data(disp, ' ');
 }
 
 HAL_StatusTypeDef LcdDisplay_Init(LcdDisplay* disp, I2C_HandleTypeDef* hi2c_arg, uint8_t addr_arg) {

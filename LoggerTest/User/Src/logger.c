@@ -5,7 +5,7 @@ void Logger_Init(Logger* logger, UART_HandleTypeDef* huart) {
     if (logger == NULL || logger == NULL) {
         return;
     }
-    memset(logger->data, 0, LOGGER_SIZE);
+    memset(logger->data, 0, LOGGER_SIZE*sizeof(logger->data[0]));
     logger->head = 0;
     logger->huart = huart; // Initialize UART handle
 }
@@ -61,6 +61,6 @@ bool logger_stream_json(Logger* logger) {
 }
 
 void logger_reset(Logger* logger) {
-    memset(logger->data, 0, LOGGER_SIZE);
+    memset(logger->data, 0, LOGGER_SIZE*logger->data[0]);
     logger->head = 0;
 }
