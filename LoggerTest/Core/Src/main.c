@@ -21,7 +21,6 @@
 #include "adc.h"
 #include "eth.h"
 #include "i2c.h"
-#include "stm32f7xx_hal_tim.h"
 #include "tim.h"
 #include "usart.h"
 #include "usb_otg.h"
