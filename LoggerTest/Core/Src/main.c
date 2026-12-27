@@ -119,6 +119,7 @@ int main(void)
   HAL_TIM_Base_Start_IT(&htim6); // Start timer with interrupt
   Logger_Init(&logger, &huart3); // Initialize logger
   LcdDisplay_Init(&display, &hi2c1, (0x27 << 1)); // Initialize display
+  lcd_send_string(&display, "It works!");
   /* USER CODE END 2 */
 
   /* Infinite loop */
