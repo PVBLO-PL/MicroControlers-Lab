@@ -3,10 +3,18 @@ import threading
 import time
 from datetime import datetime
 import serial
-import math
 
-PORT = "COM6"        # Sprawdź numer portu: python -m serial.tools.list_ports
-BAUDRATE = 115200    # Zgodny z konfiguracją USART w CubeMX
+PORT = "COM6"
+BAUDRATE = 115200
+
+# (value, time[s])
+PWM_SEQUENCE = [
+    (0.0, 2.0),
+    (30.0, 3.0),
+    (60.0, 3.0),
+    (30.0, 3.0),
+]
+NUM_CYCLES = 0       # 0 = infinite loop; 3 = end after 3 cycles etc.
 
 
 def format_pwm_command(pwm: float) -> str:
@@ -23,16 +31,15 @@ def save_to_json(samples: list) -> str:
 def main():
     lock = threading.Lock()
     stop_event = threading.Event()
-    start_time = time.monotonic()
 
     samples = []
-    # Wartość wpisywana do próbek odebranych przed pierwszą wysłaną komendą
-    # (zmień na None, jeśli wolisz w pliku JSON wartość null)
-    state = {"current_pwm": 0.0}
+    state = {"current_pwm": PWM_SEQUENCE[0][0]}
 
     with serial.Serial(PORT, BAUDRATE, timeout=0.1) as ser:
         ser.reset_input_buffer()
-        ser.readline()
+        ser.readline()  # Odrzuć ewentualną pierwszą urwaną linię
+
+        start_time = time.monotonic()
 
         def rx_worker():
             while not stop_event.is_set():
@@ -48,7 +55,6 @@ def main():
                 if not line:
                     continue
 
-                # Obsługuje format "stm_tick_ms,value" (oraz awaryjnie samo "value")
                 parts = line.split(",")
                 try:
                     if len(parts) == 2:
@@ -71,50 +77,36 @@ def main():
                         "pwm": state["current_pwm"],
                     })
 
-        def send_pwm(pwm: float):
+        def send_pwm(pwm: float, cycle_num: int):
             cmd = format_pwm_command(pwm)
             ser.write(cmd.encode("utf-8"))
             with lock:
                 state["current_pwm"] = pwm
             t_pc = time.monotonic() - start_time
-            print(f"[{t_pc:.3f}s] Wysłano: {cmd.strip()}")
+            print(f"[{t_pc:.3f}s] Cykl {cycle_num} | Wysłano: {cmd.strip()}")
 
         rx_thread = threading.Thread(target=rx_worker, daemon=True)
         rx_thread.start()
 
-        print(f"Połączono z {PORT} ({BAUDRATE} bps).")
-        print("Wpisuj wartość PWM i zatwierdzaj Enterem. Wpisz 'q' lub Ctrl+C, aby zapisać JSON i wyjść.")
+        print(f"Połączono z {PORT} ({BAUDRATE} bps). Start sekwencji cyklicznej (Ctrl+C aby zapisać i wyjść).")
 
+        cycle = 0
+        next_switch = start_time
         try:
-            while True:
-                user_input = input("PWM> ").strip().replace(",", ".")
-                if user_input.lower() == "q":
-                    break
-                if not user_input:
-                    continue
-                try:
-                    pwm_val = float(user_input)
-                    if not math.isfinite(pwm_val):
-                        raise ValueError
-                except ValueError:
-                    print("Podaj liczbę (np. 50 lub 50.5) albo 'q'.")
-                    continue
-
-                send_pwm(pwm_val)
-
-            # Wariant automatyczny (zastąp powyższą pętlę while True):
-            # profile = [(0, 2.0), (40, 3.0), (80, 3.0), (0, 2.0)]  # (pwm, sekundy)
-            # for pwm_val, duration in profile:
-            #     send_pwm(pwm_val)
-            #     time.sleep(duration)
-
-        except (KeyboardInterrupt, EOFError):
+            while NUM_CYCLES == 0 or cycle < NUM_CYCLES:
+                cycle += 1
+                for pwm_val, duration in PWM_SEQUENCE:
+                    send_pwm(pwm_val, cycle)
+                    next_switch += duration
+                    remaining = next_switch - time.monotonic()
+                    if remaining > 0:
+                        time.sleep(remaining)
+        except KeyboardInterrupt:
             print("\nKończenie pomiaru...")
         finally:
             stop_event.set()
             rx_thread.join(timeout=1.0)
 
-            # Zatrzymanie silników już po zakończeniu zapisywania próbek
             try:
                 if ser.is_open:
                     ser.write(format_pwm_command(0).encode("utf-8"))
