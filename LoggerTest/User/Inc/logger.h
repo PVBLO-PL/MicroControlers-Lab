@@ -1,3 +1,5 @@
+#pragma once
+
 #include "stdio.h"
 #include "string.h"
 #include "stdint.h"
@@ -9,18 +11,10 @@
 #define LOGGER_SIZE 1000 // Changeable
 
 typedef struct Logger {
-    uint32_t head;
-    UART_HandleTypeDef* huart; // Pointer to UART handle for transmission
-    uint32_t data[LOGGER_SIZE];
+    UART_HandleTypeDef *huart;
+    bool is_ready;
+    char tx_buf[32];
 } Logger;
 
-void Logger_Init(Logger* logger, UART_HandleTypeDef* huart);
-
-void logger_log_data(Logger* logger, const uint32_t dataToLog);
-// void logDataCircular(Logger* self, const uint32_t dataToLog);
-
-
-// bool uart_send_string(UART_HandleTypeDef *huart, const char *str);
-bool logger_stream_json(Logger *self);
-
-void logger_reset(Logger* self);
+void logger_init(Logger *self, UART_HandleTypeDef *huart);
+bool logger_send_value(Logger *self, uint32_t value);

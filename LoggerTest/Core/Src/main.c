@@ -21,8 +21,6 @@
 #include "adc.h"
 #include "eth.h"
 #include "i2c.h"
-#include "stm32f7xx_hal_def.h"
-#include "stm32f7xx_hal_i2c.h"
 #include "stm32f7xx_hal_uart.h"
 #include "tim.h"
 #include "usart.h"
@@ -58,11 +56,10 @@
 
 /* USER CODE BEGIN PV */
 uint8_t msg[MSG_BUFFER_SIZE];
-uint32_t adcValue;
+volatile uint32_t adcValue;
 volatile uint8_t sampleReady = 0;
-volatile uint8_t fileSaved = 0;
 Logger logger;
-LcdDisplay display;
+//LcdDisplay display;
 /* USER CODE END PV */
 
 /* Private function prototypes -----------------------------------------------*/
@@ -117,9 +114,10 @@ int main(void)
   MX_USB_OTG_FS_PCD_Init();
   /* USER CODE BEGIN 2 */
   HAL_TIM_Base_Start_IT(&htim6); // Start timer with interrupt
-  Logger_Init(&logger, &huart3); // Initialize logger
-  LcdDisplay_Init(&display, &hi2c1, (0x27 << 1)); // Initialize display
-  lcd_send_string(&display, "It works!");
+  logger_init(&logger, &huart3); // Initialize logger
+  logger.is_ready = true;
+  //LcdDisplay_Init(&display, &hi2c1, (0x27 << 1)); // Initialize display
+  //lcd_send_string(&display, "It works!");
   /* USER CODE END 2 */
 
   /* Infinite loop */
@@ -129,13 +127,7 @@ int main(void)
     if (sampleReady) {
       sampleReady = 0;
       uint32_t adcVoltage = (adcValue * 3300) / 4095; // Convert ADC value to millivolts
-      /*int len = sprintf((char*)msg, ">Voltage: %lu mV\r\n", adcVoltage);
-      HAL_UART_Transmit(&huart3, msg, len, HAL_MAX_DELAY);*/
-      logger_log_data(&logger, adcVoltage); // Log the voltage using the logger
-      if (logger.head >= LOGGER_SIZE && !fileSaved) {
-        fileSaved = 1;
-        logger_stream_json(&logger); // Stream the log data
-      }
+      logger_send_value(&logger, adcVoltage);
     }
     /* USER CODE END WHILE */
 

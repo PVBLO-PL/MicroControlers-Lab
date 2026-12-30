@@ -1,66 +1,31 @@
 #include "logger.h"
 #include <stdint.h>
 
-void Logger_Init(Logger* logger, UART_HandleTypeDef* huart) {
-    if (logger == NULL || logger == NULL) {
+void logger_init(Logger *self, UART_HandleTypeDef *huart) {
+    if (self == NULL) {
         return;
     }
-    memset(logger->data, 0, LOGGER_SIZE);
-    logger->head = 0;
-    logger->huart = huart; // Initialize UART handle
+    self->huart = huart;
+    self->is_ready = false;
 }
 
-void logger_log_data(Logger* logger, const uint32_t dataToLog) {
-    if (logger->head < LOGGER_SIZE) {
-        logger->data[logger->head] = dataToLog;
-        logger->head++;
-    }
-}
-
-/*
-static void logDataCircular(Logger* self, const uint32_t dataToLog) {
-    self->data[self->head] = dataToLog;
-    self->head = (self->head + 1) % LOG_BUFFER_SIZE;
-}
-*/
-
-static bool uart_send_string(UART_HandleTypeDef *huart, const char *str) {
-    size_t len = strlen(str);
-    return HAL_UART_Transmit(huart, (uint8_t *)str, (uint16_t)len, HAL_MAX_DELAY) == HAL_OK;
-}
-
-bool logger_stream_json(Logger* logger) {
-    if (logger == NULL || logger->huart == NULL) {
+bool logger_send_value(Logger *self, uint32_t value) {
+    if (self == NULL || self->huart == NULL || !self->is_ready) {
         return false;
     }
 
-    if (!uart_send_string(logger->huart, "[\r\n")) {
+    /* Jeśli poprzednia transmisja jeszcze trwa, nie nadpisuj tx_buf */
+    if (self->huart->gState != HAL_UART_STATE_READY) {
         return false;
     }
 
-    char lineBuf[100];
+    int len = snprintf(self->tx_buf, sizeof(self->tx_buf), "%lu,%lu\r\n",
+                       (unsigned long)HAL_GetTick(),
+                       (unsigned long)value);
 
-    for (uint32_t i = 0; i < logger->head; i++) {
-        const char *comma = (i + 1 < logger->head) ? "," : "";
-        int len = snprintf(lineBuf, sizeof(lineBuf),
-                           "  {\"Index\": %lu, \"Data\": %lu}%s\r\n",
-                           (unsigned long)i,
-                           (unsigned long)logger->data[i],
-                           comma);
-
-        if (len < 0 || (size_t)len >= sizeof(lineBuf)) {
-            return false;
-        }
-
-        if (HAL_UART_Transmit(logger->huart, (uint8_t *)lineBuf, (uint16_t)len, HAL_MAX_DELAY) != HAL_OK) {
-            return false;
-        }
+    if (len < 0 || (size_t)len >= sizeof(self->tx_buf)) {
+        return false;
     }
 
-    return uart_send_string(logger->huart, "]\r\n");
-}
-
-void logger_reset(Logger* logger) {
-    memset(logger->data, 0, LOGGER_SIZE);
-    logger->head = 0;
+    return HAL_UART_Transmit_IT(self->huart, (uint8_t *)self->tx_buf, (uint16_t)len) == HAL_OK;
 }
