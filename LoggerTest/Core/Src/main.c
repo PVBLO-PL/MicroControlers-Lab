@@ -33,7 +33,7 @@
 #include "string.h"
 #include "logger.h"
 #include <stdint.h>
-#include "lcd_i2c.h"
+#include "menu.h"
 /* USER CODE END Includes */
 
 /* Private typedef -----------------------------------------------------------*/
@@ -61,6 +61,9 @@ volatile uint8_t sampleReady = 0;
 volatile uint8_t fileSaved = 0;
 Logger logger;
 LcdDisplay display;
+Menu menu;
+const char *menu_options[3] = {"Op1", "Op2", "Op3"};
+uint32_t menu_data[3] = {50, 110, 220};
 /* USER CODE END PV */
 
 /* Private function prototypes -----------------------------------------------*/
@@ -114,8 +117,9 @@ int main(void)
   MX_TIM6_Init();
   MX_USART3_UART_Init();
   MX_USB_OTG_FS_PCD_Init();
+  MX_TIM4_Init();
   /* USER CODE BEGIN 2 */
-  HAL_TIM_Base_Start_IT(&htim6); // Start timer with interrupt
+  //HAL_TIM_Base_Start_IT(&htim6); // Start timer with interrupt
   //Logger_Init(&logger, &huart3); // Initialize logger
   //LcdDisplay_Init(&display, &hi2c1, (0x27 << 1)); // Initialize display
   //lcd_send_string(&display, "It works!");

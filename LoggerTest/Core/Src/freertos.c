@@ -25,7 +25,7 @@
 
 /* Private includes ----------------------------------------------------------*/
 /* USER CODE BEGIN Includes */
-#include "lcd_i2c.h"
+#include "menu.h"
 /* USER CODE END Includes */
 
 /* Private typedef -----------------------------------------------------------*/
@@ -47,6 +47,11 @@
 /* USER CODE BEGIN Variables */
 extern LcdDisplay display;
 extern I2C_HandleTypeDef hi2c1;
+extern TIM_HandleTypeDef htim4;
+extern Menu menu;
+extern const char *menu_options[3];
+extern uint32_t menu_data[3];
+bool menu_ready = false;
 /* USER CODE END Variables */
 /* Definitions for defaultTask */
 osThreadId_t defaultTaskHandle;
@@ -128,12 +133,18 @@ void StartDefaultTask(void *argument)
 {
   /* USER CODE BEGIN StartDefaultTask */
   if (lcdDisplay_init(&display, &hi2c1, LCD_DEFAULT_ADDR) == HAL_OK) {
-    lcd_send_string(&display, "FreeRTOS works!");
+      // Handle error
+      HAL_TIM_Encoder_Start(&htim4, TIM_CHANNEL_ALL); // Start encoder
+      menu_init(&menu, &display, &htim4, menu_options, menu_data, 3);
+      menu_ready = true;
   }
   /* Infinite loop */
   for(;;)
   {
-    osDelay(500);
+    if (menu_ready) {
+        menu_update(&menu);
+    }
+    osDelay(10);
   }
   /* USER CODE END StartDefaultTask */
 }

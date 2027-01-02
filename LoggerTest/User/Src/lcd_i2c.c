@@ -183,3 +183,15 @@ void lcd_clear_cell(LcdDisplay *self, uint8_t row, uint8_t col)
         lcd_unlock(self);
     }
 }
+
+void lcd_print_at(LcdDisplay *self, uint8_t row, uint8_t col, const char *str)
+{
+    if (str == NULL || row >= 4 || col >= 20) {
+        return;
+    }
+    if (lcd_lock(self, LCD_MUTEX_TIMEOUT_MS) == osOK) {
+        lcd_set_cursor_unlocked(self, row, col);
+        lcd_send_string_unlocked(self, str);
+        lcd_unlock(self);
+    }
+}

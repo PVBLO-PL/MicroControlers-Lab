@@ -47,6 +47,7 @@ target_sources(${CMAKE_PROJECT_NAME} PRIVATE
     # Add user sources here
     User/Src/logger.c
     User/Src/lcd_i2c.c
+    User/Src/menu.c
 )
 
 # Add include paths

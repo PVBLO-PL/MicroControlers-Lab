@@ -19,3 +19,4 @@ void lcd_clear(LcdDisplay* disp);
 void lcd_set_cursor(LcdDisplay* disp, uint8_t row, uint8_t col);
 void lcd_send_string(LcdDisplay* disp, const char *str);
 void lcd_clear_cell(LcdDisplay *self, uint8_t row, uint8_t col);
+void lcd_print_at(LcdDisplay *self, uint8_t row, uint8_t col, const char *str);
