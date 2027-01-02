@@ -18,12 +18,10 @@
 /* USER CODE END Header */
 /* Includes ------------------------------------------------------------------*/
 #include "main.h"
+#include "cmsis_os.h"
 #include "adc.h"
 #include "eth.h"
 #include "i2c.h"
-#include "stm32f7xx_hal_def.h"
-#include "stm32f7xx_hal_i2c.h"
-#include "stm32f7xx_hal_uart.h"
 #include "tim.h"
 #include "usart.h"
 #include "usb_otg.h"
@@ -68,6 +66,7 @@ LcdDisplay display;
 /* Private function prototypes -----------------------------------------------*/
 void SystemClock_Config(void);
 static void MPU_Config(void);
+void MX_FREERTOS_Init(void);
 /* USER CODE BEGIN PFP */
 
 /* USER CODE END PFP */
@@ -117,26 +116,24 @@ int main(void)
   MX_USB_OTG_FS_PCD_Init();
   /* USER CODE BEGIN 2 */
   HAL_TIM_Base_Start_IT(&htim6); // Start timer with interrupt
-  Logger_Init(&logger, &huart3); // Initialize logger
-  LcdDisplay_Init(&display, &hi2c1, (0x27 << 1)); // Initialize display
-  lcd_send_string(&display, "It works!");
+  //Logger_Init(&logger, &huart3); // Initialize logger
+  //LcdDisplay_Init(&display, &hi2c1, (0x27 << 1)); // Initialize display
+  //lcd_send_string(&display, "It works!");
   /* USER CODE END 2 */
+
+  /* Init scheduler */
+  osKernelInitialize();  /* Call init function for freertos objects (in cmsis_os2.c) */
+  MX_FREERTOS_Init();
+
+  /* Start scheduler */
+  osKernelStart();
+
+  /* We should never get here as control is now taken by the scheduler */
 
   /* Infinite loop */
   /* USER CODE BEGIN WHILE */
   while (1)
   {
-    if (sampleReady) {
-      sampleReady = 0;
-      uint32_t adcVoltage = (adcValue * 3300) / 4095; // Convert ADC value to millivolts
-      /*int len = sprintf((char*)msg, ">Voltage: %lu mV\r\n", adcVoltage);
-      HAL_UART_Transmit(&huart3, msg, len, HAL_MAX_DELAY);*/
-      logger_log_data(&logger, adcVoltage); // Log the voltage using the logger
-      if (logger.head >= LOGGER_SIZE && !fileSaved) {
-        fileSaved = 1;
-        logger_stream_json(&logger); // Stream the log data
-      }
-    }
     /* USER CODE END WHILE */
 
     /* USER CODE BEGIN 3 */
@@ -194,15 +191,7 @@ void SystemClock_Config(void)
 }
 
 /* USER CODE BEGIN 4 */
-void HAL_TIM_PeriodElapsedCallback(TIM_HandleTypeDef *htim)
-{
-  if (htim->Instance == TIM6) {
-    HAL_ADC_Start(&hadc1);
-    HAL_ADC_PollForConversion(&hadc1, HAL_MAX_DELAY);
-    adcValue = HAL_ADC_GetValue(&hadc1);
-    sampleReady = 1;
-  }
-}
+
 /* USER CODE END 4 */
 
  /* MPU Configuration */
@@ -232,6 +221,28 @@ void MPU_Config(void)
   /* Enables the MPU */
   HAL_MPU_Enable(MPU_PRIVILEGED_DEFAULT);
 
+}
+
+/**
+  * @brief  Period elapsed callback in non blocking mode
+  * @note   This function is called  when TIM7 interrupt took place, inside
+  * HAL_TIM_IRQHandler(). It makes a direct call to HAL_IncTick() to increment
+  * a global variable "uwTick" used as application time base.
+  * @param  htim : TIM handle
+  * @retval None
+  */
+void HAL_TIM_PeriodElapsedCallback(TIM_HandleTypeDef *htim)
+{
+  /* USER CODE BEGIN Callback 0 */
+
+  /* USER CODE END Callback 0 */
+  if (htim->Instance == TIM7)
+  {
+    HAL_IncTick();
+  }
+  /* USER CODE BEGIN Callback 1 */
+
+  /* USER CODE END Callback 1 */
 }
 
 /**
